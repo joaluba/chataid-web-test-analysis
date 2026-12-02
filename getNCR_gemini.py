@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from my_gemini_API_calls import propose_clarification_requests, judge_clarification_requests
+from my_gemini_API_calls import propose_clarification_requests
 
 DATA_DIR = Path("data")
 PHASES = [("training", "Training"), ("experiment", "Experiment")]
@@ -29,9 +29,9 @@ def _cr_data(raw_lines: list[str], cr_indices: set[int]) -> dict:
 
 def _save_ncr(folder: Path, output_name: str, get_indices_fn) -> None:
     output_path = folder / "analysis" / output_name
-    # if output_path.exists():
-    #     print(f"  ℹ️  Skipping {output_path} (already exists)")
-    #     return
+    if output_path.exists():
+        print(f"  ℹ️  Skipping {output_path} (already exists)")
+        return
 
     analysis_dir = folder / "analysis"
     save_data = {}
@@ -58,7 +58,6 @@ for folder in sorted(DATA_DIR.iterdir()):
     print(f"{'='*60}")
 
     _save_ncr(folder, "gemini_NCR_proposals.json", propose_clarification_requests)
-    _save_ncr(folder, "gemini_NCR_decided.json", judge_clarification_requests)
 
 print(f"\n{'='*60}")
 print("All folders processed!")

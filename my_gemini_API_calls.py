@@ -1,13 +1,15 @@
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 from google import genai
 from google.genai import types
 
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-
+@lru_cache(maxsize=1)
+def _get_client():
+    return genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 # ── AUDIO TRANSCRIPTION ───────────────────────────────────────────────────────
 #
@@ -74,9 +76,9 @@ def transcribe_gemini(audio_path: str | Path, temperature: float = 0.0) -> list[
     config = types.GenerateContentConfig(
         system_instruction=TRANSCRIPTION_SYSTEM_INSTRUCTION,
         temperature=temperature,
-        top_k=1,
-        top_p=1.0,
-        # seed=42, # at temperature=0, there is no randomness, so seeding is unnecessary
+        # top_k=1,
+        # top_p=1.0,
+        seed=42, # at temperature=0, there is no randomness, so seeding is unnecessary
         candidate_count=1,
         max_output_tokens=8192,
         response_mime_type="application/json",
@@ -84,6 +86,7 @@ def transcribe_gemini(audio_path: str | Path, temperature: float = 0.0) -> list[
         thinking_config=types.ThinkingConfig(thinking_budget=0),
     )
 
+    client = _get_client()
     audio_file = client.files.upload(file=str(audio_path))
     response = client.models.generate_content(
         model=MODEL_NAME,
@@ -144,17 +147,33 @@ CLARIFICATION_USER_PROMPT = (
     "TRANSCRIPT:\n"
 )
 
+CLARIFICATION_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "cr_line_indices": {
+            "type": "array",
+            "items": {"type": "integer"},
+        },
+    },
+    "required": ["cr_line_indices"],
+}
 
-def _cr_line_indices(system_instruction: str, numbered_transcript: str) -> set[int]:
+
+def _cr_line_indices(system_instruction: str, numbered_transcript: str, temperature: float) -> set[int]:
     config = types.GenerateContentConfig(
         system_instruction=system_instruction,
-        temperature=0.0,
-        seed=42,
+        temperature=temperature,
+        top_k=1,
+        top_p=1.0,
+        seed=42,# no seed: at temperature=0 there's no randomness to seed, and at temperature=1
+        # a fixed seed would defeat the purpose of generating independent repeat takes.
         candidate_count=1,
+        max_output_tokens=8192,
         thinking_config=types.ThinkingConfig(thinking_budget=0),
         response_mime_type="application/json",
+        response_schema=CLARIFICATION_SCHEMA,
     )
-    response = client.models.generate_content(
+    response = _get_client().models.generate_content(
         model=MODEL_NAME,
         contents=[f"{CLARIFICATION_USER_PROMPT}{numbered_transcript}"],
         config=config,
@@ -168,11 +187,11 @@ def propose_clarification_requests(numbered_transcript: str) -> set[int]:
     prefixed "[i] ...") are POTENTIAL clarification requests from the user, erring
     toward over-inclusion since these proposals are meant for human review.
     Returns the set of flagged line indices."""
-    return _cr_line_indices(CLARIFICATION_PROPOSAL_SYSTEM_INSTRUCTION, numbered_transcript)
+    return _cr_line_indices(CLARIFICATION_PROPOSAL_SYSTEM_INSTRUCTION, numbered_transcript, temperature=0.0)
 
 
-def judge_clarification_requests(numbered_transcript: str) -> set[int]:
+def judge_clarification_requests(numbered_transcript: str, temperature: float = 0.0) -> set[int]:
     """Ask Gemini for its FINAL, no-human-review judgment of which lines of a numbered
     transcript are genuine clarification requests from the user. Returns the set of
     flagged line indices."""
-    return _cr_line_indices(CLARIFICATION_FINAL_SYSTEM_INSTRUCTION, numbered_transcript)
+    return _cr_line_indices(CLARIFICATION_FINAL_SYSTEM_INSTRUCTION, numbered_transcript, temperature)
