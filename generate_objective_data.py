@@ -18,7 +18,7 @@ DATA_DIR = Path(__file__).parent / "data"
 RESULTS_CSV = Path(__file__).parent / "all_objective_data.csv"
 QUESTIONNAIRE_CSV = Path(__file__).parent / "all_questionnaire_data.csv"
 QUESTIONNAIRE_STRUCTURE = Path(__file__).parent / "questionnaire_structure.json"
-OBJECTIVE_SUBDIR = Path("analysis/objective-metrics")
+OBJECTIVE_SUBDIR = Path("objective-analysis")
 RAW_DATA_FILENAME = "experiment_data.json"
 OUTPUT_FILENAME = "experiment_data_objective.json"
 PHASE_KEYS = tuple(key for key, _ in PHASES)
@@ -42,24 +42,21 @@ def write_json(path: Path, data) -> None:
         staged.replace(path)
 
 
-def reuse_saved_file(target: Path, *sources: Path) -> bool:
-    """Keep the selected file or copy the first available saved result."""
+def reuse_saved_file(target: Path, source: Path) -> bool:
+    """Keep the selected file or copy the legacy result if it exists."""
     if target.is_file():
         return True
-    for source in sources:
-        if source.is_file():
-            write_json(target, read_json(source))
-            print(f"Reused {source} as {target.name}.")
-            return True
-    return False
+    if not source.is_file():
+        return False
+    write_json(target, read_json(source))
+    print(f"Reused {source} as {target.name}.")
+    return True
 
 
 def prepare_transcripts(participant: Path, objective: Path) -> None:
     for name in TRANSCRIPT_NAMES.values():
         target = objective / name
-        if reuse_saved_file(
-            target, participant / "objective-analysis" / name, participant / "analysis" / name
-        ):
+        if target.is_file():
             continue
         audio = participant / Path(name).with_suffix(".wav")
         if not audio.is_file():
@@ -117,22 +114,18 @@ def generate_objective_data(participants: list[Path], alias: str) -> int:
     for participant in participants:
         print(f"\nProcessing {participant.name}")
         objective = participant / OBJECTIVE_SUBDIR
-        existing = participant / "objective-analysis"
-        older = participant / "analysis"
         prepare_transcripts(participant, objective)
-        if not reuse_saved_file(objective / ncr_filename, existing / ncr_filename, older / ncr_filename):
+        if not (objective / ncr_filename).is_file():
             if all((objective / name).is_file() for name in TRANSCRIPT_NAMES.values()):
                 proposals = objective / PROPOSALS_FILENAME
-                if not reuse_saved_file(proposals, existing / proposals.name, older / proposals.name):
+                if not proposals.is_file():
                     print(f"Generating clarification suggestions for {participant.name}.")
                     write_json(proposals, build_ncr_proposals(objective))
                 print("Opening assisted NCR review.")
                 open_rater(
                     NCRApp, alias, with_proposals=True, participants=[participant], analysis_subdir=OBJECTIVE_SUBDIR,
                 )
-        if not reuse_saved_file(
-            objective / ics_filename, existing / ics_filename, older / ics_filename, participant / ics_filename
-        ):
+        if not reuse_saved_file(objective / ics_filename, participant / ics_filename):
             print("Opening manual ICS scoring.")
             participant_data = read_json(participant / RAW_DATA_FILENAME)
             open_rater(

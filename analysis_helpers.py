@@ -214,31 +214,7 @@ def analyse_wer_across(files_a, files_b, label, normalize_text=True):
     return _wer_stats(pairwise)
 
 
-# ──────────────── CLARIFICATION REQUEST (NCR) DATA ──────────────────────
-
-
-def add_NCR_data(data_json_path: Path, ncr_json_path: Path) -> Path:
-    """Merge one clarification-request rating file (e.g. joa_NCR.json or
-    gemini_NCR_decided_temp0_take1.json) into a copy of the given experiment_data.json,
-    under an added "NCR" key. Saves the result as <data-json-stem>_<ncr-json-stem>.json
-    next to ncr_json_path, and returns the path to that new file."""
-    data_json_path = Path(data_json_path)
-    ncr_json_path = Path(ncr_json_path)
-
-    experiment_data = json.loads(data_json_path.read_text(encoding="utf-8"))
-    experiment_data["NCR"] = json.loads(ncr_json_path.read_text(encoding="utf-8"))
-
-    output_path = ncr_json_path.parent / f"{data_json_path.stem}_{ncr_json_path.stem}.json"
-    output_path.write_text(json.dumps(experiment_data, indent=2, ensure_ascii=False), encoding="utf-8")
-    return output_path
-
-
 # ── NCR RELIABILITY & ACCURACY (repeated "decided" takes) ─────────────────────
-#
-# Distinct from add_NCR_data above: that merges one specific rating file into
-# experiment_data. These compare *repeated* takes of the same (temperature)
-# condition against each other (reliability) and against the human-rated ground
-# truth (accuracy) — see getNCR_gemini.py's gemini_NCR_decided_temp{0,1}_take*.json.
 
 
 def find_ncr_files(participant_dir, tag):

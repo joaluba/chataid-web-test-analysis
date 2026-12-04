@@ -71,7 +71,7 @@ def parse_transcript(
 def ncr_only_filename(alias: str, with_proposals: bool) -> str:
     """Filename for the NCR rating file (same {phase: {cr_lines: [...]}} shape as
     gemini_NCR_proposals.json / gemini_NCR_decided.json), for direct comparison
-    against the LLM outputs. Merged into experiment_data by analysis_helpers.add_NCR_data."""
+    against the LLM outputs."""
     if with_proposals:
         return f"gemini_and_{alias}_NCR.json"
     return f"{alias}_NCR.json"
