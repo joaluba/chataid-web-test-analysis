@@ -119,11 +119,11 @@ def segments_to_text(segments):
 
 def find_transcript_files(participant_dir, tag):
     """Find every take file for one transcription method (e.g. "temp0", "temp1",
-    "asr", "human") in participant_dir/analysis/transcript-reliability/, sorted by
+    "asr", "human") in participant_dir/reliability-analysis/transcript-reliability/, sorted by
     take number. Requires "transcript" in the filename too, defensively, in case this
     ever runs against a directory shared with non-transcript "_temp0"/"_temp1"-tagged
     files (e.g. gemini_NCR_decided_temp0_take*.json)."""
-    return sorted(Path(participant_dir).glob(f"analysis/transcript-reliability/*transcript*_{tag}*.json"))
+    return sorted(Path(participant_dir).glob(f"reliability-analysis/transcript-reliability/*transcript*_{tag}*.json"))
 
 def load_transcripts(files):
     return [json.loads(Path(f).read_text(encoding="utf-8")) for f in files]
@@ -243,19 +243,19 @@ def add_NCR_data(data_json_path: Path, ncr_json_path: Path) -> Path:
 
 def find_ncr_files(participant_dir, tag):
     """Find every "decided" NCR take file for one temperature condition (e.g. "temp0",
-    "temp1") in participant_dir/analysis/NCR-reliability/, sorted by take number.
+    "temp1") in participant_dir/reliability-analysis/NCR-reliability/, sorted by take number.
     Requires "NCR" in the filename too, defensively, in case this ever runs against a
     directory shared with non-NCR "_temp0"/"_temp1"-tagged files."""
-    return sorted(Path(participant_dir).glob(f"analysis/NCR-reliability/*NCR*_{tag}*.json"))
+    return sorted(Path(participant_dir).glob(f"reliability-analysis/NCR-reliability/*NCR*_{tag}*.json"))
 
 
 def find_ncr_proposal_files(participant_dir):
     """Find every "proposal" NCR take file (gemini_NCR_proposals_take*.json) in
-    participant_dir/analysis/NCR-reliability/, sorted by take number. Proposals only
+    participant_dir/reliability-analysis/NCR-reliability/, sorted by take number. Proposals only
     ever run at temperature=0, so unlike find_ncr_files there's no temperature tag to
     select — and the filename deliberately has no "_temp0" in it, so it can't collide
     with find_ncr_files' tag matching."""
-    return sorted(Path(participant_dir).glob("analysis/NCR-reliability/gemini_NCR_proposals_take*.json"))
+    return sorted(Path(participant_dir).glob("reliability-analysis/NCR-reliability/gemini_NCR_proposals_take*.json"))
 
 
 def load_ncr_indices(files, phase: str = "experiment") -> list[set[int]]:

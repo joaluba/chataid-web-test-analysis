@@ -9,21 +9,21 @@ from my_asr_API_calls import diarize_audio, transcribe_qwen
 # Runs gettranscript N_TAKES times for each temperature in TEMPERATURES (Gemini) and once with
 # pyannote+Qwen ASR, saving the results, for every participant in DATA_DIR. The output files are
 # named transcript_experiment_temp{temp}_take{take}.json / transcript_experiment_asr_take{take}.json,
-# saved under analysis/transcript-reliability/ (alongside the human-rated ground truth transcripts),
+# saved under reliability-analysis/transcript-reliability/ (alongside the human-rated ground truth transcripts),
 # and are found by analysis_helpers.find_transcript_files() to compute reliability metrics.
 
 TEMPERATURES = [0, 1.0]
 N_TAKES = 5
 DATA_DIR = Path("data")
 TARGET_FILES = ["transcript_experiment.wav"]
-RELIABILITY_SUBDIR = "transcript-reliability"
+RELIABILITY_SUBDIR = Path("reliability-analysis") / "transcript-reliability"
 
 
 def _save_take(participant_dir, target_file, suffix, transcribe_fn, redo=False):
     audio_path = participant_dir / target_file
     if not audio_path.exists():
         return
-    output_path = participant_dir / "analysis" / RELIABILITY_SUBDIR / target_file.replace(".wav", f"_{suffix}.json")
+    output_path = participant_dir / RELIABILITY_SUBDIR / target_file.replace(".wav", f"_{suffix}.json")
     if output_path.exists() and not redo:
         print(f"  ℹ️  Skipping {output_path} (already exists)")
         return

@@ -22,7 +22,7 @@ for folder in data_dir.iterdir():
             continue
 
         output_filename = target_file.replace(".wav", ".json")
-        output_path = folder / "analysis" / output_filename
+        output_path = folder / "objective-analysis" / output_filename
         # if output_path.exists():
         #     print(f"  ℹ️  Transcript already exists at {output_path}, skipping.")
         #     continue

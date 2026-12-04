@@ -11,9 +11,9 @@ from my_gemini_API_calls import judge_clarification_requests, propose_clarificat
 # DATA_DIR, on the experiment-phase transcript. Output files are named
 # gemini_NCR_decided_temp{temp}_take{take}.json / gemini_NCR_proposals_take{take}.json (no temp tag,
 # since proposals don't vary by temperature — this also keeps them out of find_ncr_files' "_temp0"/
-# "_temp1" tag matching, which is scoped to the decided takes), saved under analysis/NCR-reliability/,
+# "_temp1" tag matching, which is scoped to the decided takes), saved under reliability-analysis/NCR-reliability/,
 # and are found by analysis_helpers to compute reliability/accuracy metrics. The human-rated ground
-# truth NCR file (<alias>_NCR.json) lives in analysis/ directly, not in this subfolder — it's the
+# truth NCR file (<alias>_NCR.json) lives in objective-analysis/ directly, not in this subfolder — it's the
 # final data used for objective analysis, not a reliability-measurement take.
 #
 # Proposals are permissive by design (see CLARIFICATION_PROPOSAL_SYSTEM_INSTRUCTION: "err heavily on
@@ -25,7 +25,7 @@ TEMPERATURES = [0.0, 1.0]
 N_TAKES = 10
 DATA_DIR = Path("data")
 PHASE = "experiment"
-RELIABILITY_SUBDIR = "NCR-reliability"
+RELIABILITY_SUBDIR = Path("reliability-analysis") / "NCR-reliability"
 HUMAN_ALIAS = "joa"
 
 
@@ -41,7 +41,7 @@ def _numbered_transcript(analysis_dir, phase_key):
 
 
 def _human_judged_set(participant_dir):
-    human_path = participant_dir / "analysis" / f"{HUMAN_ALIAS}_NCR.json"
+    human_path = participant_dir / "objective-analysis" / f"{HUMAN_ALIAS}_NCR.json"
     if not human_path.exists():
         return None
     data = json.loads(human_path.read_text(encoding="utf-8"))
@@ -51,12 +51,12 @@ def _human_judged_set(participant_dir):
 
 def _save_take(participant_dir, temperature, take, redo=False):
     temp_tag = str(int(temperature))
-    output_path = participant_dir / "analysis" / RELIABILITY_SUBDIR / f"gemini_NCR_decided_temp{temp_tag}_take{take}.json"
+    output_path = participant_dir / RELIABILITY_SUBDIR / f"gemini_NCR_decided_temp{temp_tag}_take{take}.json"
     if output_path.exists() and not redo:
         print(f"  ℹ️  Skipping {output_path} (already exists)")
         return
 
-    result = _numbered_transcript(participant_dir / "analysis", PHASE)
+    result = _numbered_transcript(participant_dir / "objective-analysis", PHASE)
     if result is None:
         return
     raw_lines, numbered_transcript = result
@@ -70,12 +70,12 @@ def _save_take(participant_dir, temperature, take, redo=False):
 
 
 def _save_proposal_take(participant_dir, take, redo=False):
-    output_path = participant_dir / "analysis" / RELIABILITY_SUBDIR / f"gemini_NCR_proposals_take{take}.json"
+    output_path = participant_dir / RELIABILITY_SUBDIR / f"gemini_NCR_proposals_take{take}.json"
     if output_path.exists() and not redo:
         print(f"  ℹ️  Skipping {output_path} (already exists)")
         return
 
-    result = _numbered_transcript(participant_dir / "analysis", PHASE)
+    result = _numbered_transcript(participant_dir / "objective-analysis", PHASE)
     if result is None:
         return
     raw_lines, numbered_transcript = result

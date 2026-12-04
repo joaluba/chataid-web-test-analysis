@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """GUI for rating participant answers (ICS: Information Collection Score).
 
-Reads experiment_data_plus_analysis.json (or experiment_data.json) for each
-participant, shows a rating table, and saves scores to
-experiment_data_ICS_by_<alias>.json.
+Reads experiment_data.json for each participant, shows a rating table, and saves
+scores to objective-analysis/experiment_data_ICS_by_<alias>.json.
 """
 
 import copy
@@ -14,6 +13,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox
 
 DATA_DIR = Path(__file__).parent / "data"
+OBJECTIVE_DIR = "objective-analysis"
 
 UNSET = -1.0
 
@@ -50,7 +50,7 @@ def find_participants(alias: str) -> list[tuple[Path, dict]]:
     for folder in sorted(DATA_DIR.glob("experiment_*")):
         if not folder.is_dir():
             continue
-        if (folder / out_name).exists():
+        if (folder / OBJECTIVE_DIR / out_name).exists() or (folder / out_name).exists():
             continue
         fpath = folder / "experiment_data.json"
         if fpath.exists():
@@ -60,10 +60,14 @@ def find_participants(alias: str) -> list[tuple[Path, dict]]:
 
 
 class RatingApp:
-    def __init__(self, root: tk.Tk, alias: str) -> None:
+    def __init__(
+        self, root: tk.Tk, alias: str, *,
+        participants: list[tuple[Path, dict]] | None = None, analysis_subdir: Path = Path(OBJECTIVE_DIR),
+    ) -> None:
         self.root = root
         self.alias = alias
-        self.participants = find_participants(alias)
+        self.participants = find_participants(alias) if participants is None else participants
+        self.analysis_subdir = analysis_subdir
         self.idx = 0
         self.training_vars: dict[str, tk.DoubleVar] = {}
         self.experiment_vars: dict[str, tk.DoubleVar] = {}
@@ -251,7 +255,8 @@ class RatingApp:
         analysis["training_score_total"] = sum(training_scores.values())
         analysis["experiment_score_total"] = sum(experiment_scores.values())
 
-        out_path = folder / output_filename(self.alias)
+        out_path = folder / self.analysis_subdir / output_filename(self.alias)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
         with open(out_path, "w", encoding="utf-8") as fh:
             json.dump(output, fh, indent=2, ensure_ascii=False)
 
@@ -290,7 +295,8 @@ def _sanitize_alias(raw: str) -> str:
 def _existing_ics_files(alias: str) -> list[Path]:
     """Return all ICS output files that already exist for this alias."""
     name = output_filename(alias)
-    return [f for f in DATA_DIR.glob(f"experiment_*/{name}") if f.is_file()]
+    patterns = (f"experiment_*/{OBJECTIVE_DIR}/{name}", f"experiment_*/{name}")
+    return [f for pattern in patterns for f in DATA_DIR.glob(pattern) if f.is_file()]
 
 
 def _ask_resume_or_scratch(parent: tk.Tk, alias: str) -> bool | None:

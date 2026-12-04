@@ -24,6 +24,7 @@ from tkinter import ttk, messagebox
 # ──────────────────────────────────── constants ───────────────────────────────
 
 DATA_DIR = Path(__file__).parent / "data"
+OBJECTIVE_DIR = Path("objective-analysis")
 
 LINE_PATTERN = re.compile(r"\[(\d+:\d+)\]\s+(Speaker\s+([AB])):\s+(.*)")
 
@@ -39,14 +40,17 @@ def _parse_line(raw: str) -> dict:
     return {"timestamp": None, "speaker": None, "label": None, "text": raw}
 
 
-def parse_transcript(folder: Path, phase_key: str, with_proposals: bool) -> list[dict]:
-    tx_path = folder / "analysis" / f"transcript_{phase_key}.json"
+def parse_transcript(
+    folder: Path, phase_key: str, with_proposals: bool, *, analysis_subdir: Path = OBJECTIVE_DIR
+) -> list[dict]:
+    analysis_dir = folder / analysis_subdir
+    tx_path = analysis_dir / f"transcript_{phase_key}.json"
     segments = json.loads(tx_path.read_text(encoding="utf-8"))
     raw_lines = [f"[{s['timestamp']}] {s['speakerID']}: {s['text']}" for s in segments]
 
     proposed_indices = set()
     if with_proposals:
-        proposals_path = folder / "analysis" / "gemini_NCR_proposals.json"
+        proposals_path = analysis_dir / "gemini_NCR_proposals.json"
         all_data = json.loads(proposals_path.read_text(encoding="utf-8"))
         phase_data = all_data.get(phase_key, {})
         proposed_indices = {item["index"] for item in phase_data.get("cr_lines", [])}
@@ -79,9 +83,9 @@ def find_participants(alias: str, with_proposals: bool) -> list[Path]:
     out_name = ncr_only_filename(alias, with_proposals)
     result = []
     for folder in sorted(DATA_DIR.glob("experiment_*")):
-        if not folder.is_dir() or (folder / "analysis" / out_name).exists():
+        if not folder.is_dir() or (folder / "objective-analysis" / out_name).exists():
             continue
-        if with_proposals and not (folder / "analysis" / "gemini_NCR_proposals.json").exists():
+        if with_proposals and not (folder / "objective-analysis" / "gemini_NCR_proposals.json").exists():
             continue
         if (folder / "experiment_data.json").exists():
             result.append(folder)
@@ -95,7 +99,7 @@ def _sanitize_alias(raw: str) -> str:
 
 def _existing_ncr_files(alias: str, with_proposals: bool) -> list[Path]:
     name = ncr_only_filename(alias, with_proposals)
-    return [f for f in DATA_DIR.glob(f"experiment_*/analysis/{name}") if f.is_file()]
+    return [f for f in DATA_DIR.glob(f"experiment_*/objective-analysis/{name}") if f.is_file()]
 
 
 # ──────────────────────────────────── app ────────────────────────────────────
@@ -104,11 +108,15 @@ def _existing_ncr_files(alias: str, with_proposals: bool) -> list[Path]:
 class NCRApp:
     PHASES = [("training", "Training"), ("experiment", "Experiment")]
 
-    def __init__(self, root: tk.Tk, alias: str, with_proposals: bool) -> None:
+    def __init__(
+        self, root: tk.Tk, alias: str, with_proposals: bool, *,
+        participants: list[Path] | None = None, analysis_subdir: Path = OBJECTIVE_DIR,
+    ) -> None:
         self.root = root
         self.alias = alias
         self.with_proposals = with_proposals
-        self.participants = find_participants(alias, with_proposals)
+        self.participants = find_participants(alias, with_proposals) if participants is None else participants
+        self.analysis_subdir = analysis_subdir
         self.idx = 0
         self.all_lines: dict[str, list[dict]] = {}
 
@@ -194,7 +202,7 @@ class NCRApp:
             w.destroy()
 
         self.all_lines = {
-            phase_key: parse_transcript(folder, phase_key, self.with_proposals)
+            phase_key: parse_transcript(folder, phase_key, self.with_proposals, analysis_subdir=self.analysis_subdir)
             for phase_key, _ in self.PHASES
         }
 
@@ -312,7 +320,7 @@ class NCRApp:
                 "cr_lines": [{"index": i, "text": l["raw"]} for i, l in accepted]
             }
 
-        ncr_path = folder / "analysis" / ncr_only_filename(self.alias, self.with_proposals)
+        ncr_path = folder / self.analysis_subdir / ncr_only_filename(self.alias, self.with_proposals)
         with open(ncr_path, "w", encoding="utf-8") as fh:
             json.dump(ncr_data, fh, indent=2, ensure_ascii=False)
 
